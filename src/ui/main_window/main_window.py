@@ -95,21 +95,24 @@ class MainWindow(QMainWindow):
         self._act_hand = toolbar.addAction("✋ 手形")
         self._act_zoom = toolbar.addAction("🔍 缩放")
         toolbar.addSeparator()
-        # Plot2D 工具（Phase 3 实现功能）
+        # Plot2D 工具
         self._act_add_point = toolbar.addAction("● 加点")
         self._act_add_curve = toolbar.addAction("∿ 加2D曲线")
-        self._act_add_point.setEnabled(False)
-        self._act_add_curve.setEnabled(False)
+        self._act_add_point.triggered.connect(self._on_add_point)
+        self._act_add_curve.triggered.connect(self._on_add_curve)
 
     # ── 面板 ──
 
     def _setup_panels(self):
         # 预览视口
         self.preview = PreviewWidget(self)
+        self.preview.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.preview.customContextMenuRequested.connect(self._on_preview_menu)
         self.setCentralWidget(self.preview)
 
-        # 工程面板（左侧）
+        # 工程面板（左侧）— 显示合成
         self.project_panel = ProjectPanel(self)
+        self.project_panel.set_comps([self.comp])
         project_dock = QDockWidget("工程", self)
         project_dock.setWidget(self.project_panel)
         self.addDockWidget(Qt.LeftDockWidgetArea, project_dock)
@@ -120,14 +123,15 @@ class MainWindow(QMainWindow):
         prop_dock.setWidget(self.properties_panel)
         self.addDockWidget(Qt.RightDockWidgetArea, prop_dock)
 
-        # 时间轴（底部）
+        # 时间轴（底部）— 显示图层
         self.timeline_panel = TimelinePanel(self.timeline, self)
+        self.timeline_panel.set_layers(self.layers)
         time_dock = QDockWidget("时间轴", self)
         time_dock.setWidget(self.timeline_panel)
         self.addDockWidget(Qt.BottomDockWidgetArea, time_dock)
 
-        # 连接选择信号
-        self.project_panel.layer_selected.connect(self._on_layer_selected)
+        # 连接信号
+        self.timeline_panel._track_tree.itemClicked.connect(self._on_track_item_clicked)
 
     def _setup_statusbar(self):
         self.status_bar = QStatusBar()
@@ -195,10 +199,32 @@ class MainWindow(QMainWindow):
         self.project_panel.refresh(self.layers)
         self.timeline_panel.set_layers(self.layers)
 
-    def _on_layer_selected(self, index: int):
-        if 0 <= index < len(self.layers):
-            layer = self.layers[index]
+    def _on_track_item_clicked(self, item, col):
+        idx = item.data(0, Qt.UserRole)
+        if isinstance(idx, int) and 0 <= idx < len(self.layers):
+            layer = self.layers[idx]
             self.properties_panel.set_layer(layer)
+
+    def _on_add_point(self):
+        pt = self.comp.add_point(f"点{len(self.layers)}", f"point_{len(self.layers)}")
+        self.timeline_panel.set_layers(self.layers)
+        self.properties_panel.set_layer(pt)
+        self._update_preview()
+
+    def _on_add_curve(self):
+        c = self.comp.add_curve(f"2D曲线{len(self.layers)}", f"curve_{len(self.layers)}")
+        self.timeline_panel.set_layers(self.layers)
+        self.properties_panel.set_layer(c)
+        self._update_preview()
+
+    def _on_preview_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.addAction("新建点...", self._on_add_point)
+        menu.addAction("新建2D曲线...", self._on_add_curve)
+        menu.addSeparator()
+        menu.addAction("重置视口", self._on_reset_view)
+        menu.exec(self.preview.mapToGlobal(pos))
 
     # ── 菜单回调 ──
 
@@ -215,7 +241,10 @@ class MainWindow(QMainWindow):
         self.status_bar.showMessage("渲染队列", 2000)
 
     def _on_reset_view(self):
+        self.comp.x_range = [-10.0, 10.0]
+        self.comp.y_range = [-10.0, 10.0]
         self.status_bar.showMessage("视图已重置", 2000)
+        self._update_preview()
 
     # ── 视口交互 ──
 
