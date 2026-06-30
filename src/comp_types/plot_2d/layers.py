@@ -77,13 +77,13 @@ class PlotCurveLayer(BaseLayer):
 
     def __init__(self, name="2D曲线", var_name="curve"):
         super().__init__(name, var_name)
-        # 曲线定义
+        # 曲线定义 — 使用 Property 使表达式可绑定
         self.curve_type: str = "explicit"  # explicit | parametric
-        self.explicit_eq: str = "sin(x)"
+        self.explicit_eq = Property("sin(x)")
         self.explicit_x_start = Property(-10.0)
         self.explicit_x_end = Property(10.0)
-        self.param_x: str = "cos(s)"
-        self.param_y: str = "sin(s)"
+        self.param_x = Property("cos(s)")
+        self.param_y = Property("sin(s)")
         self.param_s_start = Property(0.0)
         self.param_s_end = Property(6.283185)
         # Trim
@@ -109,6 +109,28 @@ class PlotCurveLayer(BaseLayer):
         self.tail_fill = Property(True)
         self.tail_fill_color = Property([1.0, 0.4, 0.0])
         self.tail_line_width = Property(1.5)
+
+    def all_properties(self) -> dict:
+        props = super().all_properties()
+        props.update({
+            "explicit_eq": self.explicit_eq,
+            "explicit_x_start": self.explicit_x_start,
+            "explicit_x_end": self.explicit_x_end,
+            "param_x": self.param_x,
+            "param_y": self.param_y,
+            "param_s_start": self.param_s_start,
+            "param_s_end": self.param_s_end,
+            "trim_start": self.trim_start,
+            "trim_end": self.trim_end,
+            "trim_offset": self.trim_offset,
+            "curve_width": self.curve_width,
+            "curve_opacity": self.curve_opacity,
+            "head_shape": Property(self.head_shape),
+            "head_size": self.head_size,
+            "tail_shape": Property(self.tail_shape),
+            "tail_size": self.tail_size,
+        })
+        return props
 
 
 # ── 自由点图层 ──
@@ -149,18 +171,30 @@ class PlotPointLayer(BaseLayer):
         self._last_x: float = 0.0
         self._last_y: float = 0.0
 
+    def all_properties(self) -> dict[str, Property]:
+        props = super().all_properties()
+        props.update({
+            "x_expr": self.x_expr,
+            "y_expr": self.y_expr,
+            "point_size": self.point_size,
+            "point_opacity": self.point_opacity,
+            "trail_length": self.trail_length,
+            "trail_opacity": self.trail_opacity,
+            "trail_width": self.trail_width,
+        })
+        return props
 
-def sample_curve(curve: PlotCurveLayer, num_samples: int, time: float,
+
+def sample_curve(curve, num_samples: int, time: float,
                  ctx: dict, engine) -> List[tuple[float, float]]:
-    """采样曲线，返回 [(sx, sy), ...] 屏幕坐标列表（简化版返回数学坐标）.
-
-    返回数学坐标，由调用者负责转换为屏幕坐标.
-    """
+    """采样曲线，返回数学坐标列表 [(x, y), ...]."""
     points = []
+    # 读取 Property 的当前值
     if curve.curve_type == "explicit":
-        x_start = float(curve.explicit_x_start.evaluate(time, ctx))
-        x_end = float(curve.explicit_x_end.evaluate(time, ctx))
-        compiled = engine.compile(curve.explicit_eq) if engine else None
+        eq = curve.explicit_eq.evaluate(time, ctx) if isinstance(curve.explicit_eq, Property) else curve.explicit_eq
+        x_start = curve.explicit_x_start.evaluate(time, ctx)
+        x_end = curve.explicit_x_end.evaluate(time, ctx)
+        compiled = engine.compile(str(eq)) if engine and eq else None
         for i in range(num_samples):
             t_norm = i / (num_samples - 1) if num_samples > 1 else 0
             x = x_start + (x_end - x_start) * t_norm
@@ -171,10 +205,12 @@ def sample_curve(curve: PlotCurveLayer, num_samples: int, time: float,
             except Exception:
                 pass
     else:
-        s_start = float(curve.param_s_start.evaluate(time, ctx))
-        s_end = float(curve.param_s_end.evaluate(time, ctx))
-        comp_x = engine.compile(curve.param_x) if engine else None
-        comp_y = engine.compile(curve.param_y) if engine else None
+        px = curve.param_x.evaluate(time, ctx) if isinstance(curve.param_x, Property) else curve.param_x
+        py = curve.param_y.evaluate(time, ctx) if isinstance(curve.param_y, Property) else curve.param_y
+        s_start = curve.param_s_start.evaluate(time, ctx)
+        s_end = curve.param_s_end.evaluate(time, ctx)
+        comp_x = engine.compile(str(px)) if engine and px else None
+        comp_y = engine.compile(str(py)) if engine and py else None
         for i in range(num_samples):
             t_norm = i / (num_samples - 1) if num_samples > 1 else 0
             s = s_start + (s_end - s_start) * t_norm

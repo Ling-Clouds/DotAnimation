@@ -3,7 +3,7 @@
 from typing import List
 
 from src.core.expression import ExpressionEngine
-from src.layers.base import BaseLayer
+from src.layers.base import BaseLayer, Property
 from src.layers.background import BackgroundLayer
 from .layers import PlotGridLayer, PlotAxesLayer, PlotCurveLayer, PlotPointLayer
 from .renderer import Plot2DRenderer
@@ -63,9 +63,9 @@ class Plot2DComp:
         """添加曲线图层."""
         curve = PlotCurveLayer(name, var_name)
         curve.curve_type = curve_type
-        curve.explicit_eq = explicit_eq
-        curve.param_x = param_x
-        curve.param_y = param_y
+        curve.explicit_eq = Property(explicit_eq)
+        curve.param_x = Property(param_x)
+        curve.param_y = Property(param_y)
         curve.set_expression_engine(self.expr_engine)
         self.layers.append(curve)
         return curve

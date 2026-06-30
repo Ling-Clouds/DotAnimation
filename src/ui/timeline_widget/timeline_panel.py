@@ -30,27 +30,28 @@ class TimeRuler(QWidget):
     def paintEvent(self, event):
         p = QPainter(self)
         w, h = self.width(), self.height()
+        dur = self._tl.duration
         # 背景
         p.fillRect(0, 0, w, h, QColor(35, 35, 35))
+        if dur <= 0:
+            p.end()
+            return
         # 刻度线
         p.setPen(QPen(QColor(80, 80, 80), 1))
         p.setFont(QFont("Consolas", 8))
-        dur = self._tl.duration
-        if dur <= 0:
-            return
         for i in range(int(dur) + 1):
             x = int(i / dur * w)
             p.drawLine(x, h - 10, x, h)
             p.setPen(QColor(120, 120, 120))
             p.drawText(x + 3, h - 14, f"{i}s")
             p.setPen(QPen(QColor(80, 80, 80), 1))
-        # 当前时间指示器 (红色)
+        # 当前时间指示器 (红色竖线 + 三角)
         cx = int(self._tl.current_time / dur * w) if dur > 0 else 0
         p.setPen(QPen(QColor(255, 60, 60), 2))
         p.drawLine(cx, 0, cx, h)
-        # 三角标记
         p.setBrush(QColor(255, 60, 60))
-        p.drawPolygon([(cx - 5, 0), (cx + 5, 0), (cx, 8)])
+        from PySide6.QtCore import QPointF
+        p.drawPolygon([QPointF(cx - 5, 0), QPointF(cx + 5, 0), QPointF(cx, 8)])
         p.end()
 
     def mousePressEvent(self, event):

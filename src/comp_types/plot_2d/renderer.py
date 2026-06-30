@@ -147,8 +147,10 @@ class Plot2DRenderer(LayerRenderer):
 
         if layer.motion_mode == "expression":
             try:
-                x = float(engine.compile(layer.x_expr)(c)) if engine else 0
-                y = float(engine.compile(layer.y_expr)(c)) if engine else 0
+                x_expr = layer.x_expr.evaluate(time, c) if isinstance(layer.x_expr, Property) else layer.x_expr
+                y_expr = layer.y_expr.evaluate(time, c) if isinstance(layer.y_expr, Property) else layer.y_expr
+                x = float(engine.compile(str(x_expr))(c)) if engine else 0
+                y = float(engine.compile(str(y_expr))(c)) if engine else 0
             except Exception:
                 return
         else:

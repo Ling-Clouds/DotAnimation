@@ -193,15 +193,19 @@ class PropertiesPanel(QWidget):
             self._prop_layout.addWidget(row)
             self._rows[name] = row
 
-        # 曲线专属：显示方程
+        # 曲线/点专属：编辑方程按钮
         if isinstance(layer, PlotCurveLayer):
-            eq_label = QLabel(f"方程: {layer.explicit_eq if layer.curve_type == 'explicit' else f'x={layer.param_x}, y={layer.param_y}'}")
-            eq_label.setStyleSheet("color: #ffa; padding: 4px;")
-            self._prop_layout.addWidget(eq_label)
+            btn = QPushButton("✏️ 编辑曲线方程...")
+            btn.setStyleSheet("QPushButton { background: #5a6a3a; color: #ffa; padding: 6px; "
+                            "border-radius: 3px; font-size: 13px; }")
+            btn.clicked.connect(lambda: self._edit_curve_equation(layer))
+            self._prop_layout.insertWidget(0, btn)
         elif isinstance(layer, PlotPointLayer):
-            eq_label = QLabel(f"x = {layer.x_expr}\ny = {layer.y_expr}")
-            eq_label.setStyleSheet("color: #ffa; padding: 4px;")
-            self._prop_layout.addWidget(eq_label)
+            btn = QPushButton("✏️ 编辑点方程...")
+            btn.setStyleSheet("QPushButton { background: #5a3a6a; color: #ffa; padding: 6px; "
+                            "border-radius: 3px; font-size: 13px; }")
+            btn.clicked.connect(lambda: self._edit_point_equation(layer))
+            self._prop_layout.insertWidget(0, btn)
 
         self._prop_layout.addStretch()
 
@@ -213,7 +217,68 @@ class PropertiesPanel(QWidget):
         self._rows.clear()
 
     def _on_value_changed(self):
-        # 通知主窗口重绘
         w = self.window()
         if hasattr(w, '_update_preview'):
             w._update_preview()
+
+    def _edit_curve_equation(self, layer):
+        from PySide6.QtWidgets import QDialog, QFormLayout, QComboBox, QLineEdit, QDialogButtonBox
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"编辑曲线方程 - {layer.name}")
+        dlg.setStyleSheet("QDialog { background: #2a2a2a; color: #dcdcdc; }")
+        layout = QFormLayout(dlg)
+
+        curve_type = QComboBox()
+        curve_type.addItems(["explicit", "parametric"])
+        curve_type.setCurrentText(layer.curve_type)
+        layout.addRow("类型:", curve_type)
+
+        eq_label = QLineEdit()
+        eq_label.setText(str(layer.explicit_eq.value if isinstance(layer.explicit_eq, Property) else layer.explicit_eq))
+        layout.addRow("y =", eq_label)
+
+        px_label = QLineEdit()
+        px_label.setText(str(layer.param_x.value if isinstance(layer.param_x, Property) else layer.param_x))
+        layout.addRow("x(s) =", px_label)
+        py_label = QLineEdit()
+        py_label.setText(str(layer.param_y.value if isinstance(layer.param_y, Property) else layer.param_y))
+        layout.addRow("y(s) =", py_label)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        layout.addRow(btns)
+
+        if dlg.exec() == QDialog.Accepted:
+            layer.curve_type = curve_type.currentText()
+            if layer.curve_type == "explicit":
+                layer.explicit_eq = Property(eq_label.text())
+            else:
+                layer.param_x = Property(px_label.text())
+                layer.param_y = Property(py_label.text())
+            layer.set_expression_engine(self._engine)
+            self.set_layer(layer)  # refresh
+
+    def _edit_point_equation(self, layer):
+        from PySide6.QtWidgets import QDialog, QFormLayout, QLineEdit, QDialogButtonBox
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"编辑点方程 - {layer.name}")
+        dlg.setStyleSheet("QDialog { background: #2a2a2a; color: #dcdcdc; }")
+        layout = QFormLayout(dlg)
+
+        x_edit = QLineEdit(str(layer.x_expr.value if isinstance(layer.x_expr, Property) else layer.x_expr))
+        y_edit = QLineEdit(str(layer.y_expr.value if isinstance(layer.y_expr, Property) else layer.y_expr))
+        layout.addRow("x(t) =", x_edit)
+        layout.addRow("y(t) =", y_edit)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        layout.addRow(btns)
+
+        if dlg.exec() == QDialog.Accepted:
+            layer.x_expr = Property(x_edit.text())
+            layer.y_expr = Property(y_edit.text())
+            layer.set_expression_engine(self._engine)
+            self.set_layer(layer)  # refresh
+
