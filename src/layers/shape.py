@@ -8,8 +8,9 @@ from .base import BaseLayer, Property
 class ShapePath:
     """形状图层中的单条路径."""
 
-    def __init__(self, shape_type: str = "rect"):
+    def __init__(self, shape_type: str = "rect", expr_engine=None):
         self.shape_type = shape_type  # rect | ellipse | line | polygon | star
+        self._expr_engine = expr_engine
         # 矩形
         self.rect_width = Property(100.0)
         self.rect_height = Property(50.0)
@@ -54,9 +55,16 @@ class ShapeLayer(BaseLayer):
         self.paths: List[ShapePath] = []
 
     def add_path(self, shape_type: str = "rect") -> ShapePath:
-        path = ShapePath(shape_type)
+        path = ShapePath(shape_type, self._expr_engine)
         self.paths.append(path)
         return path
+
+    def _eval(self, prop: Property, time: float, ctx: dict):
+        val = prop.evaluate(time, ctx, self._expr_engine)
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return val
 
     def all_properties(self) -> dict[str, Property]:
         props = super().all_properties()

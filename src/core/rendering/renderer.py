@@ -89,31 +89,49 @@ class LayerRenderer:
 
     def _draw_shape_path(self, p: QPainter, path: ShapePath,
                          time: float, ctx: dict):
+        def ev(prop):
+            return float(prop.evaluate(time, ctx))
+
         shape_type = path.shape_type
-        rect = QRectF(0, 0, 100, 100)
 
         if shape_type == "rect":
-            w_val = path._eval(path.rect_width, time, ctx)
-            h_val = path._eval(path.rect_height, time, ctx)
-            r_val = path._eval(path.rect_roundness, time, ctx)
-            rect = QRectF(0, 0, w_val, h_val)
-            if r_val > 0:
-                p.drawRoundedRect(rect, r_val, r_val)
+            w_val = ev(path.rect_width)
+            h_val = ev(path.rect_height)
+            r_val = ev(path.rect_roundness)
+            r = QRectF(0, 0, w_val, h_val)
+            # 填充
+            if path.fill_enabled:
+                fc = path.fill_color.value
+                p.setBrush(QColor.fromRgbF(fc[0], fc[1], fc[2]))
             else:
-                p.drawRect(rect)
+                p.setBrush(Qt.NoBrush)
+            # 描边
+            if path.stroke_enabled:
+                sc = path.stroke_color.value
+                sw = ev(path.stroke_width)
+                p.setPen(QPen(QColor.fromRgbF(sc[0], sc[1], sc[2]), sw))
+            else:
+                p.setPen(Qt.NoPen)
+            if r_val > 0:
+                p.drawRoundedRect(r, r_val, r_val)
+            else:
+                p.drawRect(r)
         elif shape_type == "ellipse":
-            rx = path._eval(path.ellipse_rx, time, ctx)
-            ry = path._eval(path.ellipse_ry, time, ctx)
+            rx = ev(path.ellipse_rx)
+            ry = ev(path.ellipse_ry)
+            if path.fill_enabled:
+                fc = path.fill_color.value
+                p.setBrush(QColor.fromRgbF(fc[0], fc[1], fc[2]))
             p.drawEllipse(QPointF(0, 0), rx, ry)
         elif shape_type == "line":
-            x1 = path._eval(path.line_start_x, time, ctx)
-            y1 = path._eval(path.line_start_y, time, ctx)
-            x2 = path._eval(path.line_end_x, time, ctx)
-            y2 = path._eval(path.line_end_y, time, ctx)
+            x1 = ev(path.line_start_x)
+            y1 = ev(path.line_start_y)
+            x2 = ev(path.line_end_x)
+            y2 = ev(path.line_end_y)
+            sc = path.stroke_color.value
+            sw = ev(path.stroke_width)
+            p.setPen(QPen(QColor.fromRgbF(sc[0], sc[1], sc[2]), sw))
             p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
-
-        # 描边与填充已在 _render_layer 的 save/restore 中通过 opacity 控制
-        # 实际项目中这里会根据 stroke_enabled/fill_enabled 设置 Pen/Brush
 
     # ── 文字 ──
 

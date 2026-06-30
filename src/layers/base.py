@@ -133,8 +133,14 @@ class BaseLayer:
             "opacity": self._eval(self.opacity, time, ctx),
         }
 
-    def _eval(self, prop: Property, time: float, ctx: dict[str, Any]) -> float:
-        return float(prop.evaluate(time, ctx, self._expr_engine))
+    def _eval(self, prop: Property, time: float, ctx: dict[str, Any]) -> Any:
+        val = prop.evaluate(time, ctx, self._expr_engine)
+        if isinstance(val, str):
+            return val
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return val
 
     def all_properties(self) -> dict[str, Property]:
         """返回所有可动画属性的扁平字典."""
