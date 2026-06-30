@@ -2,7 +2,7 @@
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTextEdit, QPushButton,
-    QSplitter, QListWidget, QLineEdit,
+    QSplitter, QListWidget, QLineEdit, QWidget,
 )
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QTextCharFormat, QColor, QSyntaxHighlighter

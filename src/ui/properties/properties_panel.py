@@ -18,11 +18,14 @@ class PropertyRow(QFrame):
 
     value_changed = Signal()
 
-    def __init__(self, layer_name: str, prop_name: str, prop: Property,
+    def __init__(self, layer_name: str, prop_name: str, prop,
                  engine: ExpressionEngine, parent=None):
         super().__init__(parent)
         self._layer_name = layer_name
         self._prop_name = prop_name
+        # 确保 prop 是 Property 对象
+        if not isinstance(prop, Property):
+            prop = Property(prop)
         self._prop = prop
         self._engine = engine
         self.setFrameStyle(QFrame.StyledPanel)
@@ -188,6 +191,8 @@ class PropertiesPanel(QWidget):
         self._layer_label.setText(f"{layer.name} [{layer.layer_type}]")
         self._clear_rows()
         for name, prop in layer.all_properties().items():
+            if not isinstance(prop, Property):
+                prop = Property(prop)
             row = PropertyRow(layer.name, name, prop, self._engine)
             row.value_changed.connect(self._on_value_changed)
             self._prop_layout.addWidget(row)

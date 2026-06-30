@@ -123,11 +123,12 @@ class PlotCurveLayer(BaseLayer):
             "trim_start": self.trim_start,
             "trim_end": self.trim_end,
             "trim_offset": self.trim_offset,
+            "curve_color_r": Property(self.curve_color.value[0]),
+            "curve_color_g": Property(self.curve_color.value[1]),
+            "curve_color_b": Property(self.curve_color.value[2]),
             "curve_width": self.curve_width,
             "curve_opacity": self.curve_opacity,
-            "head_shape": Property(self.head_shape),
             "head_size": self.head_size,
-            "tail_shape": Property(self.tail_shape),
             "tail_size": self.tail_size,
         })
         return props
@@ -171,13 +172,17 @@ class PlotPointLayer(BaseLayer):
         self._last_x: float = 0.0
         self._last_y: float = 0.0
 
-    def all_properties(self) -> dict[str, Property]:
+    def all_properties(self) -> dict:
         props = super().all_properties()
         props.update({
             "x_expr": self.x_expr,
             "y_expr": self.y_expr,
             "point_size": self.point_size,
             "point_opacity": self.point_opacity,
+            "point_color_r": Property(self.point_color.value[0]),
+            "point_color_g": Property(self.point_color.value[1]),
+            "point_color_b": Property(self.point_color.value[2]),
+            "trail_enabled": self.trail_enabled,
             "trail_length": self.trail_length,
             "trail_opacity": self.trail_opacity,
             "trail_width": self.trail_width,
