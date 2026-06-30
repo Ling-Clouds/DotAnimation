@@ -9,11 +9,11 @@ from PySide6.QtGui import QAction, QKeySequence, QPalette, QColor
 
 from src.core.timeline import TimelineEngine, LoopMode
 from src.core.expression import ExpressionEngine
-from src.core.rendering import LayerRenderer
 from src.layers.base import BaseLayer
 from src.layers.background import BackgroundLayer
 from src.layers.shape import ShapeLayer, ShapePath
 from src.layers.text import TextLayer
+from src.comp_types.plot_2d import Plot2DComp, PlotCurveLayer, PlotPointLayer
 
 from ..preview.preview_widget import PreviewWidget
 from ..properties.properties_panel import PropertiesPanel
@@ -26,14 +26,14 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("DotAnimation")
+        self.setWindowTitle("DotAnimation - 2D Plot")
         self.resize(1400, 900)
 
         # 核心引擎
         self.expr_engine = ExpressionEngine()
         self.timeline = TimelineEngine(duration=10.0, fps=30)
-        self.renderer = LayerRenderer()
-        self.layers: list[BaseLayer] = []
+        self.comp = Plot2DComp(width=800, height=600, fps=30, duration=10.0)
+        self.layers = self.comp.layers
 
         # 设置深色主题
         self._setup_dark_theme()
@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
         self._setup_statusbar()
         self._setup_timer()
 
-        # 添加默认图层用于演示
+        # 添加演示图层
         self._add_demo_layers()
 
     # ── 主题 ──
@@ -156,11 +156,9 @@ class MainWindow(QMainWindow):
 
     def _update_preview(self):
         t = self.timeline.current_time
-        ctx = {"t": t, "frame": self.timeline.current_frame,
-               "fps": self.timeline.fps, "duration": self.timeline.duration,
-               "pi": 3.141592653589793, "e": 2.718281828459045}
-        cw, ch = self.preview.width(), self.preview.height()
-        img = self.renderer.render(self.layers, t, ctx, cw, ch)
+        self.comp.width = self.preview.width()
+        self.comp.height = self.preview.height()
+        img = self.comp.render(t)
         self.preview.set_image(img)
         self._update_status(t)
 
@@ -183,22 +181,19 @@ class MainWindow(QMainWindow):
         self._update_preview()
 
     def _add_demo_layers(self):
-        # 背景
-        bg = BackgroundLayer("背景", "bg")
-        self.add_layer(bg)
-        # 矩形
-        rect = ShapeLayer("矩形", "rect")
-        path = rect.add_path("rect")
-        path.fill_color.value = [0.2, 0.5, 0.8]
-        path.fill_enabled = True
-        path.stroke_enabled = True
-        path.stroke_color.value = [1.0, 1.0, 1.0]
-        self.add_layer(rect)
-        # 文字
-        text = TextLayer("标题", "title")
-        text.text_content.value = "DotAnimation v0.2"
-        text.font_size.value = 32
-        self.add_layer(text)
+        # 2D Plot 已自带背景+网格+坐标轴
+        # 添加一条正弦曲线
+        curve = self.comp.add_curve("正弦波", "sine", curve_type="explicit",
+                                     explicit_eq="sin(x)")
+        curve.curve_color.value = [1.0, 0.6, 0.0]
+        # 添加一个圆周运动点
+        point = self.comp.add_point("动点", "moving_pt",
+                                     x_expr="cos(t)*5", y_expr="sin(t)*5")
+        point.point_color.value = [1.0, 0.2, 0.2]
+        point.point_size.value = 6.0
+        # 刷新 UI
+        self.project_panel.refresh(self.layers)
+        self.timeline_panel.set_layers(self.layers)
 
     def _on_layer_selected(self, index: int):
         if 0 <= index < len(self.layers):
@@ -221,6 +216,34 @@ class MainWindow(QMainWindow):
 
     def _on_reset_view(self):
         self.status_bar.showMessage("视图已重置", 2000)
+
+    # ── 视口交互 ──
+
+    def wheelEvent(self, event):
+        """滚轮缩放."""
+        delta = event.angleDelta().y()
+        factor = 1.15 if delta > 0 else 1.0 / 1.15
+        pw, ph = self.preview.width(), self.preview.height()
+        cx = event.position().x() / pw if pw > 0 else 0.5
+        cy = event.position().y() / ph if ph > 0 else 0.5
+        self.comp.zoom(factor, cx, cy)
+        self._update_preview()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MiddleButton:
+            self._pan_start = (event.position().x(), event.position().y())
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if event.buttons() & Qt.MiddleButton:
+            dx = event.position().x() - self._pan_start[0]
+            dy = event.position().y() - self._pan_start[1]
+            self._pan_start = (event.position().x(), event.position().y())
+            self.comp.pan(dx, dy)
+            self._update_preview()
+        super().mouseMoveEvent(event)
+
+    _pan_start = (0.0, 0.0)
 
     # ── 键盘事件 ──
 
